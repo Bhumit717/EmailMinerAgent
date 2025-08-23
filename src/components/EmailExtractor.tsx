@@ -301,6 +301,16 @@ export const EmailExtractor = () => {
 
   const downloadCSV = () => {
     const allEmails = results.flatMap(result => result.emails);
+    
+    if (allEmails.length === 0) {
+      toast({
+        title: "No emails to download",
+        description: "No emails have been extracted yet",
+        variant: "destructive"
+      });
+      return;
+    }
+    
     // Deduplicate emails (case-insensitive)
     const uniqueEmails = [...new Set(allEmails.map(email => email.toLowerCase()))].map(email => allEmails.find(original => original.toLowerCase() === email) || email);
     const csvContent = uniqueEmails.join('\n');
@@ -309,11 +319,13 @@ export const EmailExtractor = () => {
     const a = document.createElement('a');
     a.href = url;
     a.download = `email-extraction-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
     toast({
       title: "CSV downloaded",
-      description: "Results have been saved to your downloads folder"
+      description: `Downloaded ${uniqueEmails.length} unique emails to your downloads folder`
     });
   };
 
@@ -608,10 +620,10 @@ export const EmailExtractor = () => {
               <Button 
                 onClick={downloadCSV} 
                 variant="outline" 
-                disabled={results.filter(r => r.status === 'completed').length === 0}
+                disabled={results.flatMap(r => r.emails).length === 0}
               >
                 <Download className="h-4 w-4 mr-2" />
-                Download CSV
+                Download CSV ({results.flatMap(r => r.emails).length} emails)
               </Button>
             </div>
           </CardHeader>
