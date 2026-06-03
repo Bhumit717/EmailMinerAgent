@@ -121,6 +121,10 @@ export default {
 					to: {
 						height: '0'
 					}
+				},
+				'scan': {
+					'0%': { top: '0%' },
+					'100%': { top: '100%' }
 				}
 			},
 			animation: {
