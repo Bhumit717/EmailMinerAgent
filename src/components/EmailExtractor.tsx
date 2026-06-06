@@ -73,8 +73,16 @@ export const EmailExtractor = () => {
       return [company];
     });
 
-    // Remove duplicates (case-insensitive)
-    const uniqueCompanies = companies.filter((company, index, array) => array.findIndex(c => c.toLowerCase() === company.toLowerCase()) === index);
+    // Remove duplicates (case-insensitive) using a Set for O(n) performance
+    const seen = new Set<string>();
+    const uniqueCompanies = companies.filter(company => {
+      const lower = company.toLowerCase();
+      if (seen.has(lower)) {
+        return false;
+      }
+      seen.add(lower);
+      return true;
+    });
     return uniqueCompanies;
   };
 
@@ -250,7 +258,7 @@ export const EmailExtractor = () => {
       };
 
       // Start concurrent processing with proper queue management
-      let activePromises = new Map<number, Promise<void>>();
+      const activePromises = new Map<number, Promise<void>>();
 
       // Function to start a new company processing
       const startNextCompany = () => {
