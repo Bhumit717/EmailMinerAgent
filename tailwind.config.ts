@@ -121,15 +121,36 @@ export default {
 					to: {
 						height: '0'
 					}
+				},
+				'scan': {
+					'0%': { transform: 'translateY(-100%)' },
+					'100%': { transform: 'translateY(100%)' }
+				},
+				'float': {
+					'0%, 100%': { transform: 'translateY(0)' },
+					'50%': { transform: 'translateY(-10px)' }
+				},
+				'shimmer': {
+					'0%': { transform: 'translateX(-100%)' },
+					'100%': { transform: 'translateX(100%)' }
+				},
+				'reveal': {
+					'0%': { clipPath: 'inset(0 100% 0 0)' },
+					'100%': { clipPath: 'inset(0 0 0 0)' }
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
-				'slide-up': 'slide-up 0.5s ease-out'
+				'slide-up': 'slide-up 0.5s ease-out',
+				'scan': 'scan 3s linear infinite',
+				'float': 'float 3s ease-in-out infinite',
+				'shimmer': 'shimmer 2s infinite',
+				'reveal': 'reveal 1.5s cubic-bezier(0.77, 0, 0.175, 1)'
 			}
 		}
 	},
-	plugins: [require("tailwindcss-animate")],
+	// @ts-expect-error - tailwindcss-animate might not have types in this environment
+	plugins: [require("tailwindcss-animate").default || require("tailwindcss-animate")],
 } satisfies Config;
