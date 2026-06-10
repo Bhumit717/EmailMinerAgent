@@ -68,14 +68,19 @@ export const EmailExtractor = () => {
     const companies = text.split(/[\n,\t]+/).map(company => company.trim()).filter(company => company.length > 0).flatMap(company => {
       // Split by exactly 3 consecutive spaces (no words between)
       if (company.includes('   ')) {
-        return company.split(/   +/).map(part => part.trim()).filter(part => part.length > 0);
+        return company.split(/ {3,}/).map(part => part.trim()).filter(part => part.length > 0);
       }
       return [company];
     });
 
-    // Remove duplicates (case-insensitive)
-    const uniqueCompanies = companies.filter((company, index, array) => array.findIndex(c => c.toLowerCase() === company.toLowerCase()) === index);
-    return uniqueCompanies;
+    // Remove duplicates (case-insensitive) using a Set for O(n) performance
+    const seen = new Set<string>();
+    return companies.filter(company => {
+      const lower = company.toLowerCase();
+      if (seen.has(lower)) return false;
+      seen.add(lower);
+      return true;
+    });
   };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -250,7 +255,7 @@ export const EmailExtractor = () => {
       };
 
       // Start concurrent processing with proper queue management
-      let activePromises = new Map<number, Promise<void>>();
+      const activePromises = new Map<number, Promise<void>>();
 
       // Function to start a new company processing
       const startNextCompany = () => {
