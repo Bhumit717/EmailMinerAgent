@@ -95,13 +95,34 @@ class ApiKeyManager {
 const SERPER_API_URL = 'https://google.serper.dev/search';
 
 // Enhanced email regex patterns for better extraction
-const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi;
 const COMPREHENSIVE_EMAIL_REGEX = [
   /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi,
   /mailto:([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi,
   /email[:\s]*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi,
   /contact[:\s]*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi
 ];
+
+// Domains excluded from extraction for better performance and data quality
+const EXCLUDED_DOMAINS = new Set([
+  'example.com',
+  'test.com',
+  'sample.com',
+  'demo.com',
+  'placeholder.com',
+  'gmail.com',
+  'yahoo.com',
+  'hotmail.com',
+  'outlook.com',
+  'facebook.com',
+  'twitter.com',
+  'linkedin.com',
+  'instagram.com',
+  'youtube.com',
+  'google.com',
+  'microsoft.com',
+  'apple.com',
+  'amazon.com'
+]);
 
 export class EmailExtractionService {
   
@@ -189,48 +210,30 @@ export class EmailExtractionService {
 
   /**
    * Enhanced email extraction with comprehensive patterns
+   * Optimized with static Set lookup and matchAll for performance
    */
   static extractEmailsFromText(text: string): string[] {
     const allEmails: string[] = [];
     
     // Use all regex patterns to extract emails comprehensively
-    COMPREHENSIVE_EMAIL_REGEX.forEach(regex => {
-      let match;
-      while ((match = regex.exec(text)) !== null) {
+    // matchAll is more efficient and handles global state better than exec
+    for (const regex of COMPREHENSIVE_EMAIL_REGEX) {
+      const matches = text.matchAll(regex);
+      for (const match of matches) {
         const email = match[1] || match[0]; // Use captured group if available
         if (email) {
           allEmails.push(email.toLowerCase());
         }
       }
-    });
+    }
     
     // Filter out common non-useful emails and invalid patterns
     const filteredEmails = allEmails.filter(email => {
       const domain = email.split('@')[1]?.toLowerCase();
-      const excludedDomains = [
-        'example.com',
-        'test.com', 
-        'sample.com',
-        'demo.com',
-        'placeholder.com',
-        'gmail.com',
-        'yahoo.com',
-        'hotmail.com',
-        'outlook.com',
-        'facebook.com',
-        'twitter.com',
-        'linkedin.com',
-        'instagram.com',
-        'youtube.com',
-        'google.com',
-        'microsoft.com',
-        'apple.com',
-        'amazon.com'
-      ];
       
-      // Additional validation
+      // Additional validation with O(1) Set lookup
       return domain && 
-             !excludedDomains.includes(domain) &&
+             !EXCLUDED_DOMAINS.has(domain) &&
              email.length > 5 &&
              email.includes('.') &&
              !email.includes('..') &&
