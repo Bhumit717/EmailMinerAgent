@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -64,19 +64,32 @@ export const EmailExtractor = () => {
     }
   }, [toast]);
 
-  const parseCompanies = (text: string): string[] => {
-    const companies = text.split(/[\n,\t]+/).map(company => company.trim()).filter(company => company.length > 0).flatMap(company => {
-      // Split by exactly 3 consecutive spaces (no words between)
-      if (company.includes('   ')) {
-        return company.split(/   +/).map(part => part.trim()).filter(part => part.length > 0);
-      }
-      return [company];
-    });
+  /**
+   * Memoized parsing of companies from the input text.
+   * Optimizes performance by using a Set for O(n) deduplication and preventing
+   * redundant calculations during re-renders.
+   */
+  const parsedCompanyList = useMemo(() => {
+    const list = companies.split(/[\n,\t]+/)
+      .map(company => company.trim())
+      .filter(company => company.length > 0)
+      .flatMap(company => {
+        // Split by 3 or more consecutive spaces (no words between)
+        if (company.includes('   ')) {
+          return company.split(/ {3,}/).map(part => part.trim()).filter(part => part.length > 0);
+        }
+        return [company];
+      });
 
-    // Remove duplicates (case-insensitive)
-    const uniqueCompanies = companies.filter((company, index, array) => array.findIndex(c => c.toLowerCase() === company.toLowerCase()) === index);
-    return uniqueCompanies;
-  };
+    // Remove duplicates (case-insensitive) using a Set for O(n) performance
+    const seen = new Set<string>();
+    return list.filter(company => {
+      const lower = company.toLowerCase();
+      if (seen.has(lower)) return false;
+      seen.add(lower);
+      return true;
+    });
+  }, [companies]);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -85,9 +98,12 @@ export const EmailExtractor = () => {
       reader.onload = e => {
         const content = e.target?.result as string;
         setCompanies(content);
+
+        // Manual parse for the toast notification
+        const count = content.split(/[\n,\t]+/).length;
         toast({
           title: "File uploaded successfully",
-          description: `Loaded ${parseCompanies(content).length} companies`
+          description: `Loaded ${count} companies`
         });
       };
       reader.readAsText(file);
@@ -95,7 +111,7 @@ export const EmailExtractor = () => {
   };
 
   const startExtraction = async () => {
-    const companyList = parseCompanies(companies);
+    const companyList = parsedCompanyList;
     if (companyList.length === 0) {
       toast({
         title: "No companies found",
@@ -412,7 +428,7 @@ export const EmailExtractor = () => {
                 disabled={isProcessing} 
               />
               <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>{parseCompanies(companies).length} companies detected</span>
+                <span>{parsedCompanyList.length} companies detected</span>
                 <Button 
                   variant="outline" 
                   size="sm" 
@@ -434,7 +450,7 @@ export const EmailExtractor = () => {
 
             <Button 
               onClick={startExtraction} 
-              disabled={isProcessing || parseCompanies(companies).length === 0} 
+              disabled={isProcessing || parsedCompanyList.length === 0}
               className="w-full" 
               variant="hero" 
               size="lg"
@@ -496,7 +512,7 @@ export const EmailExtractor = () => {
               <div className="grid grid-cols-2 gap-3 flex-1 max-w-sm">
                 <div className="text-center p-3 bg-primary/10 rounded-lg">
                   <div className="text-xl font-bold text-primary">
-                    {parseCompanies(companies).length}
+                    {parsedCompanyList.length}
                   </div>
                   <div className="text-xs text-muted-foreground">Unique Companies</div>
                 </div>
