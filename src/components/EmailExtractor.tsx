@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,6 +20,25 @@ interface EmailResult {
   error?: string;
   processingTime?: number;
 }
+
+const parseCompanies = (text: string): string[] => {
+  const parts = text.split(/[\n,\t]+/).map(part => part.trim()).filter(part => part.length > 0).flatMap(part => {
+    // Split by 3 or more consecutive spaces (no words between)
+    if (part.includes('   ')) {
+      return part.split(/ {3,}/).map(subPart => subPart.trim()).filter(subPart => subPart.length > 0);
+    }
+    return [part];
+  });
+
+  // Remove duplicates (case-insensitive) using a Set for O(n) complexity instead of O(n^2)
+  const seen = new Set<string>();
+  return parts.filter(item => {
+    const lower = item.toLowerCase();
+    if (seen.has(lower)) return false;
+    seen.add(lower);
+    return true;
+  });
+};
 
 export const EmailExtractor = () => {
   const { toast } = useToast();
@@ -63,20 +82,6 @@ export const EmailExtractor = () => {
       });
     }
   }, [toast]);
-
-  const parseCompanies = (text: string): string[] => {
-    const companies = text.split(/[\n,\t]+/).map(company => company.trim()).filter(company => company.length > 0).flatMap(company => {
-      // Split by exactly 3 consecutive spaces (no words between)
-      if (company.includes('   ')) {
-        return company.split(/   +/).map(part => part.trim()).filter(part => part.length > 0);
-      }
-      return [company];
-    });
-
-    // Remove duplicates (case-insensitive)
-    const uniqueCompanies = companies.filter((company, index, array) => array.findIndex(c => c.toLowerCase() === company.toLowerCase()) === index);
-    return uniqueCompanies;
-  };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -362,6 +367,9 @@ export const EmailExtractor = () => {
     return <Badge variant={variants[status] as any}>{labels[status]}</Badge>;
   };
 
+  // Memoize company list to prevent redundant parsing on every render
+  const companyListForCount = useMemo(() => parseCompanies(companies), [companies]);
+
   // Calculate comprehensive statistics
   const companiesWithEmails = results.filter(r => r.status === 'completed' && r.emails.length > 0).length;
   const companiesWithoutEmails = results.filter(r => r.status === 'completed' && r.emails.length === 0).length;
@@ -412,7 +420,7 @@ export const EmailExtractor = () => {
                 disabled={isProcessing} 
               />
               <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>{parseCompanies(companies).length} companies detected</span>
+                <span>{companyListForCount.length} companies detected</span>
                 <Button 
                   variant="outline" 
                   size="sm" 
@@ -434,7 +442,7 @@ export const EmailExtractor = () => {
 
             <Button 
               onClick={startExtraction} 
-              disabled={isProcessing || parseCompanies(companies).length === 0} 
+              disabled={isProcessing || companyListForCount.length === 0}
               className="w-full" 
               variant="hero" 
               size="lg"
@@ -496,7 +504,7 @@ export const EmailExtractor = () => {
               <div className="grid grid-cols-2 gap-3 flex-1 max-w-sm">
                 <div className="text-center p-3 bg-primary/10 rounded-lg">
                   <div className="text-xl font-bold text-primary">
-                    {parseCompanies(companies).length}
+                    {companyListForCount.length}
                   </div>
                   <div className="text-xs text-muted-foreground">Unique Companies</div>
                 </div>
