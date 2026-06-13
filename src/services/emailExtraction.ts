@@ -94,6 +94,28 @@ class ApiKeyManager {
 
 const SERPER_API_URL = 'https://google.serper.dev/search';
 
+// Domains that should be excluded from extraction as they are common noise
+const EXCLUDED_DOMAINS = new Set([
+  'example.com',
+  'test.com',
+  'sample.com',
+  'demo.com',
+  'placeholder.com',
+  'gmail.com',
+  'yahoo.com',
+  'hotmail.com',
+  'outlook.com',
+  'facebook.com',
+  'twitter.com',
+  'linkedin.com',
+  'instagram.com',
+  'youtube.com',
+  'google.com',
+  'microsoft.com',
+  'apple.com',
+  'amazon.com'
+]);
+
 // Enhanced email regex patterns for better extraction
 const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi;
 const COMPREHENSIVE_EMAIL_REGEX = [
@@ -207,30 +229,10 @@ export class EmailExtractionService {
     // Filter out common non-useful emails and invalid patterns
     const filteredEmails = allEmails.filter(email => {
       const domain = email.split('@')[1]?.toLowerCase();
-      const excludedDomains = [
-        'example.com',
-        'test.com', 
-        'sample.com',
-        'demo.com',
-        'placeholder.com',
-        'gmail.com',
-        'yahoo.com',
-        'hotmail.com',
-        'outlook.com',
-        'facebook.com',
-        'twitter.com',
-        'linkedin.com',
-        'instagram.com',
-        'youtube.com',
-        'google.com',
-        'microsoft.com',
-        'apple.com',
-        'amazon.com'
-      ];
       
       // Additional validation
       return domain && 
-             !excludedDomains.includes(domain) &&
+             !EXCLUDED_DOMAINS.has(domain) &&
              email.length > 5 &&
              email.includes('.') &&
              !email.includes('..') &&
