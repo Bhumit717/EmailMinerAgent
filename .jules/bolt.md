@@ -1,0 +1,3 @@
+## 2025-05-14 - Compounding Overhead of O(n²) Logic in Timer-Driven Components
+**Learning:** O(n²) logic in a component's render body (like deduplicating 2000+ strings with `findIndex`) becomes exponentially worse when the component has an active timer (e.g., `setInterval` for elapsed time). This triggers re-renders every second, causing the main thread to choke even when the user isn't interacting.
+**Action:** Always memoize derived data from large inputs (`useMemo`) and prefer `Set` for deduplication to ensure O(n) complexity. Move parsing logic outside the component to prevent re-creation and shadowing.
