@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,6 +12,36 @@ import { Link } from 'react-router-dom';
 import { EmailExtractionService } from '@/services/emailExtraction';
 import { setupDefaultApiKeys } from '@/utils/setupApiKeys';
 
+/**
+ * Utility to parse and deduplicate company names from text
+ */
+export const parseCompanies = (text: string): string[] => {
+  const companies = text.split(/[\n,\t]+/)
+    .map(company => company.trim())
+    .filter(company => company.length > 0)
+    .flatMap(company => {
+      // Split by exactly 3 consecutive spaces (no words between)
+      if (company.includes('   ')) {
+        return company.split(/ {3,}/).map(part => part.trim()).filter(part => part.length > 0);
+      }
+      return [company];
+    });
+
+  // Remove duplicates (case-insensitive) using a Set for O(n) performance
+  const seen = new Set<string>();
+  const uniqueCompanies: string[] = [];
+
+  for (const company of companies) {
+    const lower = company.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      uniqueCompanies.push(company);
+    }
+  }
+
+  return uniqueCompanies;
+};
+
 interface EmailResult {
   company: string;
   emails: string[];
@@ -24,6 +54,10 @@ interface EmailResult {
 export const EmailExtractor = () => {
   const { toast } = useToast();
   const [companies, setCompanies] = useState('');
+
+  // Memoize company list to prevent redundant parsing on every render
+  const companyList = useMemo(() => parseCompanies(companies), [companies]);
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [results, setResults] = useState<EmailResult[]>([]);
@@ -64,19 +98,6 @@ export const EmailExtractor = () => {
     }
   }, [toast]);
 
-  const parseCompanies = (text: string): string[] => {
-    const companies = text.split(/[\n,\t]+/).map(company => company.trim()).filter(company => company.length > 0).flatMap(company => {
-      // Split by exactly 3 consecutive spaces (no words between)
-      if (company.includes('   ')) {
-        return company.split(/   +/).map(part => part.trim()).filter(part => part.length > 0);
-      }
-      return [company];
-    });
-
-    // Remove duplicates (case-insensitive)
-    const uniqueCompanies = companies.filter((company, index, array) => array.findIndex(c => c.toLowerCase() === company.toLowerCase()) === index);
-    return uniqueCompanies;
-  };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -95,7 +116,6 @@ export const EmailExtractor = () => {
   };
 
   const startExtraction = async () => {
-    const companyList = parseCompanies(companies);
     if (companyList.length === 0) {
       toast({
         title: "No companies found",
@@ -107,7 +127,7 @@ export const EmailExtractor = () => {
 
     // Check if API keys are configured
     const savedKeys = localStorage.getItem('serper-api-keys');
-    if (!savedKeys || JSON.parse(savedKeys).filter((k: any) => k.isActive).length === 0) {
+    if (!savedKeys || JSON.parse(savedKeys).filter((k: { isActive: boolean }) => k.isActive).length === 0) {
       toast({
         title: "No API keys found",
         description: "Please add API keys in settings before extracting emails",
@@ -250,7 +270,7 @@ export const EmailExtractor = () => {
       };
 
       // Start concurrent processing with proper queue management
-      let activePromises = new Map<number, Promise<void>>();
+      const activePromises = new Map<number, Promise<void>>();
 
       // Function to start a new company processing
       const startNextCompany = () => {
@@ -359,7 +379,7 @@ export const EmailExtractor = () => {
       failed: 'Failed',
       timeout: 'Timeout'
     };
-    return <Badge variant={variants[status] as any}>{labels[status]}</Badge>;
+    return <Badge variant={variants[status] as "secondary" | "warning" | "success" | "destructive"}>{labels[status]}</Badge>;
   };
 
   // Calculate comprehensive statistics
@@ -412,7 +432,7 @@ export const EmailExtractor = () => {
                 disabled={isProcessing} 
               />
               <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>{parseCompanies(companies).length} companies detected</span>
+                <span>{companyList.length} companies detected</span>
                 <Button 
                   variant="outline" 
                   size="sm" 
@@ -434,7 +454,7 @@ export const EmailExtractor = () => {
 
             <Button 
               onClick={startExtraction} 
-              disabled={isProcessing || parseCompanies(companies).length === 0} 
+              disabled={isProcessing || companyList.length === 0}
               className="w-full" 
               variant="hero" 
               size="lg"
@@ -496,7 +516,7 @@ export const EmailExtractor = () => {
               <div className="grid grid-cols-2 gap-3 flex-1 max-w-sm">
                 <div className="text-center p-3 bg-primary/10 rounded-lg">
                   <div className="text-xl font-bold text-primary">
-                    {parseCompanies(companies).length}
+                    {companyList.length}
                   </div>
                   <div className="text-xs text-muted-foreground">Unique Companies</div>
                 </div>
