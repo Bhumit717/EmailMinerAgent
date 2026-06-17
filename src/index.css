@@ -54,8 +54,10 @@
     --shadow-card: 0 10px 25px -5px hsl(200 20% 20% / 0.1), 0 4px 6px -2px hsl(200 20% 20% / 0.05);
 
     /* Animations */
-    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    --transition-bounce: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    --transition-smooth-func: cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-bounce-func: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    --transition-smooth: all 0.3s var(--transition-smooth-func);
+    --transition-bounce: all 0.5s var(--transition-bounce-func);
 
     --sidebar-background: 0 0% 98%;
 
@@ -127,5 +129,23 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  .text-glow {
+    text-shadow: 0 0 10px hsl(var(--primary) / 0.5);
+  }
+
+  .shadow-glow {
+    box-shadow: 0 0 20px hsl(var(--primary) / 0.3);
+  }
+
+  .transition-smooth {
+    transition: var(--transition-smooth);
+  }
+
+  .transition-bounce {
+    transition: var(--transition-bounce);
   }
 }
