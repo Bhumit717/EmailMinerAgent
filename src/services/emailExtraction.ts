@@ -95,13 +95,15 @@ class ApiKeyManager {
 const SERPER_API_URL = 'https://google.serper.dev/search';
 
 // Enhanced email regex patterns for better extraction
-const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi;
-const COMPREHENSIVE_EMAIL_REGEX = [
-  /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi,
-  /mailto:([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi,
-  /email[:\s]*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi,
-  /contact[:\s]*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi
-];
+const GLOBAL_EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi;
+
+// Static set of excluded domains for O(1) lookup and to avoid re-allocation
+const EXCLUDED_DOMAINS = new Set([
+  'example.com', 'test.com', 'sample.com', 'demo.com', 'placeholder.com',
+  'gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'facebook.com',
+  'twitter.com', 'linkedin.com', 'instagram.com', 'youtube.com', 'google.com',
+  'microsoft.com', 'apple.com', 'amazon.com'
+]);
 
 export class EmailExtractionService {
   
@@ -188,58 +190,32 @@ export class EmailExtractionService {
   }
 
   /**
-   * Enhanced email extraction with comprehensive patterns
+   * Enhanced email extraction with optimized patterns and Set lookup
    */
   static extractEmailsFromText(text: string): string[] {
-    const allEmails: string[] = [];
+    const uniqueEmails = new Set<string>();
     
-    // Use all regex patterns to extract emails comprehensively
-    COMPREHENSIVE_EMAIL_REGEX.forEach(regex => {
-      let match;
-      while ((match = regex.exec(text)) !== null) {
-        const email = match[1] || match[0]; // Use captured group if available
-        if (email) {
-          allEmails.push(email.toLowerCase());
-        }
-      }
-    });
-    
-    // Filter out common non-useful emails and invalid patterns
-    const filteredEmails = allEmails.filter(email => {
-      const domain = email.split('@')[1]?.toLowerCase();
-      const excludedDomains = [
-        'example.com',
-        'test.com', 
-        'sample.com',
-        'demo.com',
-        'placeholder.com',
-        'gmail.com',
-        'yahoo.com',
-        'hotmail.com',
-        'outlook.com',
-        'facebook.com',
-        'twitter.com',
-        'linkedin.com',
-        'instagram.com',
-        'youtube.com',
-        'google.com',
-        'microsoft.com',
-        'apple.com',
-        'amazon.com'
-      ];
-      
-      // Additional validation
-      return domain && 
-             !excludedDomains.includes(domain) &&
-             email.length > 5 &&
-             email.includes('.') &&
-             !email.includes('..') &&
-             !email.startsWith('.') &&
-             !email.endsWith('.');
-    });
+    // Use matchAll with a single global regex for better performance (one pass)
+    for (const match of text.matchAll(GLOBAL_EMAIL_REGEX)) {
+      const email = match[0].toLowerCase();
+      const atIndex = email.lastIndexOf('@');
+      if (atIndex === -1) continue;
 
-    // Remove duplicates and return
-    return [...new Set(filteredEmails)];
+      const domain = email.substring(atIndex + 1);
+      
+      // Additional validation and O(1) domain exclusion check
+      if (domain &&
+          !EXCLUDED_DOMAINS.has(domain) &&
+          email.length > 5 &&
+          email.includes('.') &&
+          !email.includes('..') &&
+          !email.startsWith('.') &&
+          !email.endsWith('.')) {
+        uniqueEmails.add(email);
+      }
+    }
+
+    return Array.from(uniqueEmails);
   }
 
   /**
