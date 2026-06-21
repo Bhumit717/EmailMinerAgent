@@ -1,0 +1,3 @@
+## 2025-05-15 - [O(n^2) Deduplication in React Render Path]
+**Learning:** In the `EmailExtractor` component, `parseCompanies` was called multiple times per render (e.g., in `disabled` props, labels, etc.) and had $O(n^2)$ complexity due to `Array.prototype.findIndex` inside a `filter`. This caused the UI to lag significantly with 5000+ entries.
+**Action:** Always use `Set` for deduplication in hot paths and wrap expensive parsing logic in `useMemo` when the input is large or the function is called multiple times in JSX. Move parsing logic outside the component to avoid recreation and ensure it doesn't close over stale state unless necessary.
