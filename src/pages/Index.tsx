@@ -1,10 +1,8 @@
-import { EmailExtractor } from '@/components/EmailExtractor';
+import RajLanding from '@/components/raj/RajLanding';
 
 const Index = () => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background to-muted/30">
-      <EmailExtractor />
-    </div>
+    <RajLanding />
   );
 };
 
