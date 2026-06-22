@@ -68,7 +68,7 @@ export const EmailExtractor = () => {
     const companies = text.split(/[\n,\t]+/).map(company => company.trim()).filter(company => company.length > 0).flatMap(company => {
       // Split by exactly 3 consecutive spaces (no words between)
       if (company.includes('   ')) {
-        return company.split(/   +/).map(part => part.trim()).filter(part => part.length > 0);
+        return company.split(/ {3,}/).map(part => part.trim()).filter(part => part.length > 0);
       }
       return [company];
     });
@@ -107,7 +107,7 @@ export const EmailExtractor = () => {
 
     // Check if API keys are configured
     const savedKeys = localStorage.getItem('serper-api-keys');
-    if (!savedKeys || JSON.parse(savedKeys).filter((k: any) => k.isActive).length === 0) {
+    if (!savedKeys || JSON.parse(savedKeys).filter((k: { isActive: boolean }) => k.isActive).length === 0) {
       toast({
         title: "No API keys found",
         description: "Please add API keys in settings before extracting emails",
@@ -250,7 +250,7 @@ export const EmailExtractor = () => {
       };
 
       // Start concurrent processing with proper queue management
-      let activePromises = new Map<number, Promise<void>>();
+      const activePromises = new Map<number, Promise<void>>();
 
       // Function to start a new company processing
       const startNextCompany = () => {
@@ -345,13 +345,13 @@ export const EmailExtractor = () => {
   };
 
   const getStatusBadge = (status: EmailResult['status']) => {
-    const variants = {
+    const variants: Record<string, "secondary" | "warning" | "success" | "destructive"> = {
       pending: 'secondary',
       processing: 'warning',
       completed: 'success',
       failed: 'destructive',
       timeout: 'warning'
-    } as const;
+    };
     const labels = {
       pending: 'Pending',
       processing: 'Processing',
@@ -359,7 +359,7 @@ export const EmailExtractor = () => {
       failed: 'Failed',
       timeout: 'Timeout'
     };
-    return <Badge variant={variants[status] as any}>{labels[status]}</Badge>;
+    return <Badge variant={variants[status]}>{labels[status]}</Badge>;
   };
 
   // Calculate comprehensive statistics

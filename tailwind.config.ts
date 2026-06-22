@@ -88,10 +88,33 @@ export default {
 				'card': 'var(--shadow-card)'
 			},
 			transitionTimingFunction: {
-				'smooth': 'var(--transition-smooth)',
-				'bounce': 'var(--transition-bounce)'
+				'smooth': 'var(--transition-smooth-func)',
+				'bounce': 'var(--transition-bounce-func)'
+			},
+			textShadow: {
+				'glow': '0 0 10px hsl(var(--primary) / 0.5)',
 			},
 			keyframes: {
+				'scan': {
+					'0%': { transform: 'translateY(-100%)' },
+					'100%': { transform: 'translateY(90vh)' }
+				},
+				'float': {
+					'0%, 100%': { transform: 'translateY(0)' },
+					'50%': { transform: 'translateY(-20px)' }
+				},
+				'shimmer': {
+					'0%': { backgroundPosition: '-200% 0' },
+					'100%': { backgroundPosition: '200% 0' }
+				},
+				'shimmer-overlay': {
+					'0%': { transform: 'translateX(-100%)' },
+					'100%': { transform: 'translateX(100%)' }
+				},
+				'reveal': {
+					'0%': { opacity: '0', transform: 'translateY(30px) scale(0.95)' },
+					'100%': { opacity: '1', transform: 'translateY(0) scale(1)' }
+				},
 				'pulse-glow': {
 					'0%, 100%': { 
 						boxShadow: '0 0 20px hsl(var(--primary) / 0.3)',
@@ -127,9 +150,17 @@ export default {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
-				'slide-up': 'slide-up 0.5s ease-out'
+				'slide-up': 'slide-up 0.5s ease-out',
+				'scan': 'scan 8s linear infinite',
+				'float': 'float 6s ease-in-out infinite',
+				'shimmer': 'shimmer 3s linear infinite',
+				'reveal': 'reveal 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+				'shimmer-overlay': 'shimmer-overlay 2s infinite'
 			}
 		}
 	},
-	plugins: [require("tailwindcss-animate")],
+	plugins: [
+		/* eslint-disable @typescript-eslint/no-require-imports */
+		require("tailwindcss-animate").default || require("tailwindcss-animate")
+	],
 } satisfies Config;
