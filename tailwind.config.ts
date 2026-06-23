@@ -121,13 +121,37 @@ export default {
 					to: {
 						height: '0'
 					}
+				},
+				scan: {
+					'0%': { transform: 'translateY(-100%)' },
+					'100%': { transform: 'translateY(90vh)' }
+				},
+				float: {
+					'0%, 100%': { transform: 'translateY(0)' },
+					'50%': { transform: 'translateY(-10px)' }
+				},
+				shimmer: {
+					'100%': { transform: 'translateX(100%)' }
+				},
+				reveal: {
+					'0%': { opacity: '0', transform: 'translateY(10px) scale(0.95)' },
+					'100%': { opacity: '1', transform: 'translateY(0) scale(1)' }
+				},
+				'shimmer-overlay': {
+					'0%': { transform: 'translateX(-100%)' },
+					'100%': { transform: 'translateX(100%)' }
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
-				'slide-up': 'slide-up 0.5s ease-out'
+				'slide-up': 'slide-up 0.5s ease-out',
+				scan: 'scan 8s linear infinite',
+				float: 'float 3s ease-in-out infinite',
+				shimmer: 'shimmer 2s infinite',
+				reveal: 'reveal 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards',
+				'shimmer-overlay': 'shimmer-overlay 3s infinite'
 			}
 		}
 	},
