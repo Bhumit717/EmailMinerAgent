@@ -103,6 +103,27 @@ const COMPREHENSIVE_EMAIL_REGEX = [
   /contact[:\s]*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi
 ];
 
+const EXCLUDED_DOMAINS = new Set([
+  'example.com',
+  'test.com',
+  'sample.com',
+  'demo.com',
+  'placeholder.com',
+  'gmail.com',
+  'yahoo.com',
+  'hotmail.com',
+  'outlook.com',
+  'facebook.com',
+  'twitter.com',
+  'linkedin.com',
+  'instagram.com',
+  'youtube.com',
+  'google.com',
+  'microsoft.com',
+  'apple.com',
+  'amazon.com'
+]);
+
 export class EmailExtractionService {
   
   /**
@@ -206,31 +227,14 @@ export class EmailExtractionService {
     
     // Filter out common non-useful emails and invalid patterns
     const filteredEmails = allEmails.filter(email => {
-      const domain = email.split('@')[1]?.toLowerCase();
-      const excludedDomains = [
-        'example.com',
-        'test.com', 
-        'sample.com',
-        'demo.com',
-        'placeholder.com',
-        'gmail.com',
-        'yahoo.com',
-        'hotmail.com',
-        'outlook.com',
-        'facebook.com',
-        'twitter.com',
-        'linkedin.com',
-        'instagram.com',
-        'youtube.com',
-        'google.com',
-        'microsoft.com',
-        'apple.com',
-        'amazon.com'
-      ];
+      const atIndex = email.lastIndexOf('@');
+      if (atIndex === -1) return false;
+
+      const domain = email.substring(atIndex + 1).toLowerCase();
       
       // Additional validation
       return domain && 
-             !excludedDomains.includes(domain) &&
+             !EXCLUDED_DOMAINS.has(domain) &&
              email.length > 5 &&
              email.includes('.') &&
              !email.includes('..') &&
