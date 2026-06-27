@@ -103,6 +103,28 @@ const COMPREHENSIVE_EMAIL_REGEX = [
   /contact[:\s]*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi
 ];
 
+// Cache excluded domains in a Set for O(1) lookups
+const EXCLUDED_DOMAINS = new Set([
+  'example.com',
+  'test.com',
+  'sample.com',
+  'demo.com',
+  'placeholder.com',
+  'gmail.com',
+  'yahoo.com',
+  'hotmail.com',
+  'outlook.com',
+  'facebook.com',
+  'twitter.com',
+  'linkedin.com',
+  'instagram.com',
+  'youtube.com',
+  'google.com',
+  'microsoft.com',
+  'apple.com',
+  'amazon.com'
+]);
+
 export class EmailExtractionService {
   
   /**
@@ -196,6 +218,8 @@ export class EmailExtractionService {
     // Use all regex patterns to extract emails comprehensively
     COMPREHENSIVE_EMAIL_REGEX.forEach(regex => {
       let match;
+      // Reset regex lastIndex because they are shared across calls
+      regex.lastIndex = 0;
       while ((match = regex.exec(text)) !== null) {
         const email = match[1] || match[0]; // Use captured group if available
         if (email) {
@@ -206,31 +230,14 @@ export class EmailExtractionService {
     
     // Filter out common non-useful emails and invalid patterns
     const filteredEmails = allEmails.filter(email => {
-      const domain = email.split('@')[1]?.toLowerCase();
-      const excludedDomains = [
-        'example.com',
-        'test.com', 
-        'sample.com',
-        'demo.com',
-        'placeholder.com',
-        'gmail.com',
-        'yahoo.com',
-        'hotmail.com',
-        'outlook.com',
-        'facebook.com',
-        'twitter.com',
-        'linkedin.com',
-        'instagram.com',
-        'youtube.com',
-        'google.com',
-        'microsoft.com',
-        'apple.com',
-        'amazon.com'
-      ];
+      // Use lastIndexOf and substring for better performance than split
+      const atIndex = email.lastIndexOf('@');
+      if (atIndex === -1) return false;
+      const domain = email.substring(atIndex + 1).toLowerCase();
       
-      // Additional validation
+      // Additional validation with O(1) lookup in EXCLUDED_DOMAINS Set
       return domain && 
-             !excludedDomains.includes(domain) &&
+             !EXCLUDED_DOMAINS.has(domain) &&
              email.length > 5 &&
              email.includes('.') &&
              !email.includes('..') &&
