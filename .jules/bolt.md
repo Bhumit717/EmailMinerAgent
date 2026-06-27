@@ -1,0 +1,3 @@
+## 2026-06-27 - Shared Global Regex Reset and O(n) Deduplication
+**Learning:** Shared global regular expressions (`/g` flag) maintain state (`lastIndex`) between calls. In high-concurrency environments like this email extractor, failing to reset `lastIndex = 0` can lead to missed matches and incorrect results. Additionally, (n^2)$ deduplication patterns (filter + findIndex) in list parsing become a major UI bottleneck as company lists grow.
+**Action:** Always reset `lastIndex = 0` before using `exec()` on shared regex objects. Use `Set` or `Map` for deduplication to ensure (n)$ performance and wrap expensive parsing in `useMemo` to prevent redundant work during React render cycles.
