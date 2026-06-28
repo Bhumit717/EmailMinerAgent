@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,9 +21,33 @@ interface EmailResult {
   processingTime?: number;
 }
 
+const parseCompanies = (text: string): string[] => {
+  const companies = text.split(/[\n,\t]+/).map(company => company.trim()).filter(company => company.length > 0).flatMap(company => {
+    // Split by exactly 3 consecutive spaces (no words between)
+    if (company.includes('   ')) {
+      return company.split(/ {3,}/).map(part => part.trim()).filter(part => part.length > 0);
+    }
+    return [company];
+  });
+
+  // Optimized O(n) deduplication using a Set
+  const seen = new Set();
+  const uniqueCompanies = [];
+  for (const company of companies) {
+    const lower = company.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      uniqueCompanies.push(company);
+    }
+  }
+  return uniqueCompanies;
+};
+
 export const EmailExtractor = () => {
   const { toast } = useToast();
   const [companies, setCompanies] = useState('');
+  // Memoize parsed companies to prevent O(n^2) deduplication on every render (e.g. typing)
+  const companyList = useMemo(() => parseCompanies(companies), [companies]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [results, setResults] = useState<EmailResult[]>([]);
@@ -64,20 +88,6 @@ export const EmailExtractor = () => {
     }
   }, [toast]);
 
-  const parseCompanies = (text: string): string[] => {
-    const companies = text.split(/[\n,\t]+/).map(company => company.trim()).filter(company => company.length > 0).flatMap(company => {
-      // Split by exactly 3 consecutive spaces (no words between)
-      if (company.includes('   ')) {
-        return company.split(/   +/).map(part => part.trim()).filter(part => part.length > 0);
-      }
-      return [company];
-    });
-
-    // Remove duplicates (case-insensitive)
-    const uniqueCompanies = companies.filter((company, index, array) => array.findIndex(c => c.toLowerCase() === company.toLowerCase()) === index);
-    return uniqueCompanies;
-  };
-
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -95,7 +105,6 @@ export const EmailExtractor = () => {
   };
 
   const startExtraction = async () => {
-    const companyList = parseCompanies(companies);
     if (companyList.length === 0) {
       toast({
         title: "No companies found",
@@ -311,8 +320,15 @@ export const EmailExtractor = () => {
       return;
     }
     
-    // Deduplicate emails (case-insensitive)
-    const uniqueEmails = [...new Set(allEmails.map(email => email.toLowerCase()))].map(email => allEmails.find(original => original.toLowerCase() === email) || email);
+    // Deduplicate emails (case-insensitive) while preserving original casing of the first occurrence
+    const emailMap = new Map<string, string>();
+    for (const email of allEmails) {
+      const lower = email.toLowerCase();
+      if (!emailMap.has(lower)) {
+        emailMap.set(lower, email);
+      }
+    }
+    const uniqueEmails = Array.from(emailMap.values());
     const csvContent = uniqueEmails.join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -359,17 +375,55 @@ export const EmailExtractor = () => {
       failed: 'Failed',
       timeout: 'Timeout'
     };
-    return <Badge variant={variants[status] as any}>{labels[status]}</Badge>;
+    return <Badge variant={variants[status] as "secondary" | "warning" | "success" | "destructive"}>{labels[status]}</Badge>;
   };
 
-  // Calculate comprehensive statistics
-  const companiesWithEmails = results.filter(r => r.status === 'completed' && r.emails.length > 0).length;
-  const companiesWithoutEmails = results.filter(r => r.status === 'completed' && r.emails.length === 0).length;
-  const failedCompanies = results.filter(r => r.status === 'failed').length;
-  const timeoutCompanies = results.filter(r => r.status === 'timeout').length;
-  const totalCompleted = results.filter(r => r.status === 'completed' || r.status === 'failed' || r.status === 'timeout').length;
-  const successRate = totalCompleted > 0 ? Math.round(companiesWithEmails / totalCompleted * 100) : 0;
-  const noEmailRate = totalCompleted > 0 ? Math.round(companiesWithoutEmails / totalCompleted * 100) : 0;
+  // Memoize comprehensive statistics using a single pass for maximum O(n) efficiency
+  const stats = useMemo(() => {
+    let companiesWithEmails = 0;
+    let companiesWithoutEmails = 0;
+    let failedCompanies = 0;
+    let timeoutCompanies = 0;
+    let processingCompanies = 0;
+    let totalCompleted = 0;
+    let totalEmailsFound = 0;
+
+    for (const r of results) {
+      totalEmailsFound += r.emails.length;
+
+      if (r.status === 'completed') {
+        totalCompleted++;
+        if (r.emails.length > 0) {
+          companiesWithEmails++;
+        } else {
+          companiesWithoutEmails++;
+        }
+      } else if (r.status === 'failed') {
+        totalCompleted++;
+        failedCompanies++;
+      } else if (r.status === 'timeout') {
+        totalCompleted++;
+        timeoutCompanies++;
+      } else if (r.status === 'processing') {
+        processingCompanies++;
+      }
+    }
+
+    const successRate = totalCompleted > 0 ? Math.round(companiesWithEmails / totalCompleted * 100) : 0;
+    const noEmailRate = totalCompleted > 0 ? Math.round(companiesWithoutEmails / totalCompleted * 100) : 0;
+
+    return {
+      companiesWithEmails,
+      companiesWithoutEmails,
+      failedCompanies,
+      timeoutCompanies,
+      processingCompanies,
+      totalCompleted,
+      totalEmailsFound,
+      successRate,
+      noEmailRate
+    };
+  }, [results]);
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-6xl">
@@ -412,7 +466,7 @@ export const EmailExtractor = () => {
                 disabled={isProcessing} 
               />
               <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>{parseCompanies(companies).length} companies detected</span>
+                <span>{companyList.length} companies detected</span>
                 <Button 
                   variant="outline" 
                   size="sm" 
@@ -434,7 +488,7 @@ export const EmailExtractor = () => {
 
             <Button 
               onClick={startExtraction} 
-              disabled={isProcessing || parseCompanies(companies).length === 0} 
+              disabled={isProcessing || companyList.length === 0}
               className="w-full" 
               variant="hero" 
               size="lg"
@@ -496,25 +550,25 @@ export const EmailExtractor = () => {
               <div className="grid grid-cols-2 gap-3 flex-1 max-w-sm">
                 <div className="text-center p-3 bg-primary/10 rounded-lg">
                   <div className="text-xl font-bold text-primary">
-                    {parseCompanies(companies).length}
+                    {companyList.length}
                   </div>
                   <div className="text-xs text-muted-foreground">Unique Companies</div>
                 </div>
                 <div className="text-center p-3 bg-success/10 rounded-lg">
                   <div className="text-xl font-bold text-success">
-                    {results.reduce((acc, r) => acc + r.emails.length, 0)}
+                    {stats.totalEmailsFound}
                   </div>
                   <div className="text-xs text-muted-foreground">Emails Found</div>
                 </div>
                 <div className="text-center p-3 bg-warning/10 rounded-lg">
                   <div className="text-xl font-bold text-warning">
-                    {results.filter(r => r.status === 'processing').length}
+                    {stats.processingCompanies}
                   </div>
                   <div className="text-xs text-muted-foreground">Processing</div>
                 </div>
                 <div className="text-center p-3 bg-destructive/10 rounded-lg">
                   <div className="text-xl font-bold text-destructive">
-                    {results.filter(r => r.status === 'failed').length}
+                    {stats.failedCompanies}
                   </div>
                   <div className="text-xs text-muted-foreground">Failed</div>
                 </div>
@@ -548,23 +602,23 @@ export const EmailExtractor = () => {
               
               {/* Success Statistics */}
               <div className="text-center p-4 bg-success/10 rounded-lg">
-                <div className="text-2xl font-bold text-success">{companiesWithEmails}</div>
+                <div className="text-2xl font-bold text-success">{stats.companiesWithEmails}</div>
                 <div className="text-xs text-muted-foreground">With Emails</div>
               </div>
               
               <div className="text-center p-4 bg-orange-500/10 rounded-lg">
-                <div className="text-2xl font-bold text-orange-600">{companiesWithoutEmails}</div>
+                <div className="text-2xl font-bold text-orange-600">{stats.companiesWithoutEmails}</div>
                 <div className="text-xs text-muted-foreground">No Emails</div>
               </div>
               
               {/* Error Statistics */}
               <div className="text-center p-4 bg-warning/10 rounded-lg">
-                <div className="text-2xl font-bold text-warning">{timeoutCompanies}</div>
+                <div className="text-2xl font-bold text-warning">{stats.timeoutCompanies}</div>
                 <div className="text-xs text-muted-foreground">Timed Out (10s)</div>
               </div>
               
               <div className="text-center p-4 bg-destructive/10 rounded-lg">
-                <div className="text-2xl font-bold text-destructive">{failedCompanies}</div>
+                <div className="text-2xl font-bold text-destructive">{stats.failedCompanies}</div>
                 <div className="text-xs text-muted-foreground">Failed</div>
               </div>
             </div>
@@ -577,17 +631,17 @@ export const EmailExtractor = () => {
               </div>
               
               <div className="text-center p-4 bg-green-500/10 rounded-lg">
-                <div className="text-2xl font-bold text-green-600">{successRate}%</div>
+                <div className="text-2xl font-bold text-green-600">{stats.successRate}%</div>
                 <div className="text-xs text-muted-foreground">Success Rate</div>
               </div>
               
               <div className="text-center p-4 bg-yellow-500/10 rounded-lg">
-                <div className="text-2xl font-bold text-yellow-600">{noEmailRate}%</div>
+                <div className="text-2xl font-bold text-yellow-600">{stats.noEmailRate}%</div>
                 <div className="text-xs text-muted-foreground">No Email Rate</div>
               </div>
               
               <div className="text-center p-4 bg-indigo-500/10 rounded-lg">
-                <div className="text-2xl font-bold text-indigo-600">{results.reduce((acc, r) => acc + r.emails.length, 0)}</div>
+                <div className="text-2xl font-bold text-indigo-600">{stats.totalEmailsFound}</div>
                 <div className="text-xs text-muted-foreground">Total Emails Found</div>
               </div>
             </div>
