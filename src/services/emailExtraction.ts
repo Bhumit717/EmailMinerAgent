@@ -94,8 +94,17 @@ class ApiKeyManager {
 
 const SERPER_API_URL = 'https://google.serper.dev/search';
 
+// Static excluded domains Set for O(1) lookups during email filtering
+const EXCLUDED_DOMAINS = new Set([
+  'example.com', 'test.com', 'sample.com', 'demo.com', 'placeholder.com',
+  'gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'facebook.com',
+  'twitter.com', 'linkedin.com', 'instagram.com', 'youtube.com', 'google.com',
+  'microsoft.com', 'apple.com', 'amazon.com'
+]);
+
 // Enhanced email regex patterns for better extraction
-const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi;
+// Note: Global regexes shared across calls should have lastIndex reset if needed,
+// but here they are used within loops that already handle it or per-call.
 const COMPREHENSIVE_EMAIL_REGEX = [
   /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gi,
   /mailto:([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi,
@@ -191,10 +200,14 @@ export class EmailExtractionService {
    * Enhanced email extraction with comprehensive patterns
    */
   static extractEmailsFromText(text: string): string[] {
+    if (!text) return [];
+
     const allEmails: string[] = [];
     
     // Use all regex patterns to extract emails comprehensively
     COMPREHENSIVE_EMAIL_REGEX.forEach(regex => {
+      // Reset lastIndex for global regexes to ensure consistent matching
+      regex.lastIndex = 0;
       let match;
       while ((match = regex.exec(text)) !== null) {
         const email = match[1] || match[0]; // Use captured group if available
@@ -206,31 +219,15 @@ export class EmailExtractionService {
     
     // Filter out common non-useful emails and invalid patterns
     const filteredEmails = allEmails.filter(email => {
-      const domain = email.split('@')[1]?.toLowerCase();
-      const excludedDomains = [
-        'example.com',
-        'test.com', 
-        'sample.com',
-        'demo.com',
-        'placeholder.com',
-        'gmail.com',
-        'yahoo.com',
-        'hotmail.com',
-        'outlook.com',
-        'facebook.com',
-        'twitter.com',
-        'linkedin.com',
-        'instagram.com',
-        'youtube.com',
-        'google.com',
-        'microsoft.com',
-        'apple.com',
-        'amazon.com'
-      ];
+      // Use lastIndexOf and substring to avoid array allocation from split()
+      const atIndex = email.lastIndexOf('@');
+      if (atIndex === -1) return false;
+
+      const domain = email.substring(atIndex + 1).toLowerCase();
       
-      // Additional validation
+      // Additional validation and O(1) domain exclusion check
       return domain && 
-             !excludedDomains.includes(domain) &&
+             !EXCLUDED_DOMAINS.has(domain) &&
              email.length > 5 &&
              email.includes('.') &&
              !email.includes('..') &&
