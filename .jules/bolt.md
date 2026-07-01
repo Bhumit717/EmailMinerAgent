@@ -1,0 +1,3 @@
+## 2026-07-01 - [O(n) Deduplication and Regex State Safety]
+**Learning:** High-concurrency tasks often share static resources like regular expressions. If these have the global flag, their `lastIndex` property can cause inconsistent results across different company extraction tasks if not reset. Additionally, $O(N^2)$ array operations for deduplication in large datasets (e.g., 10k companies) become a major UI bottleneck that blocks the main thread.
+**Action:** Always reset `lastIndex` for shared regexes before use and prioritize `Set`/`Map` for deduplication in data-heavy components to maintain $O(n)$ performance.

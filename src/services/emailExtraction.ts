@@ -103,6 +103,27 @@ const COMPREHENSIVE_EMAIL_REGEX = [
   /contact[:\s]*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi
 ];
 
+const EXCLUDED_DOMAINS = new Set([
+  'example.com',
+  'test.com',
+  'sample.com',
+  'demo.com',
+  'placeholder.com',
+  'gmail.com',
+  'yahoo.com',
+  'hotmail.com',
+  'outlook.com',
+  'facebook.com',
+  'twitter.com',
+  'linkedin.com',
+  'instagram.com',
+  'youtube.com',
+  'google.com',
+  'microsoft.com',
+  'apple.com',
+  'amazon.com'
+]);
+
 export class EmailExtractionService {
   
   /**
@@ -195,6 +216,8 @@ export class EmailExtractionService {
     
     // Use all regex patterns to extract emails comprehensively
     COMPREHENSIVE_EMAIL_REGEX.forEach(regex => {
+      // Critical: Reset lastIndex for global regexes before use
+      regex.lastIndex = 0;
       let match;
       while ((match = regex.exec(text)) !== null) {
         const email = match[1] || match[0]; // Use captured group if available
@@ -206,31 +229,12 @@ export class EmailExtractionService {
     
     // Filter out common non-useful emails and invalid patterns
     const filteredEmails = allEmails.filter(email => {
-      const domain = email.split('@')[1]?.toLowerCase();
-      const excludedDomains = [
-        'example.com',
-        'test.com', 
-        'sample.com',
-        'demo.com',
-        'placeholder.com',
-        'gmail.com',
-        'yahoo.com',
-        'hotmail.com',
-        'outlook.com',
-        'facebook.com',
-        'twitter.com',
-        'linkedin.com',
-        'instagram.com',
-        'youtube.com',
-        'google.com',
-        'microsoft.com',
-        'apple.com',
-        'amazon.com'
-      ];
+      const atIndex = email.lastIndexOf('@');
+      const domain = atIndex !== -1 ? email.substring(atIndex + 1).toLowerCase() : null;
       
-      // Additional validation
+      // Additional validation with O(1) domain lookup
       return domain && 
-             !excludedDomains.includes(domain) &&
+             !EXCLUDED_DOMAINS.has(domain) &&
              email.length > 5 &&
              email.includes('.') &&
              !email.includes('..') &&
