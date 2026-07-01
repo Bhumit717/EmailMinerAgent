@@ -131,5 +131,6 @@ export default {
 			}
 		}
 	},
+	/* eslint-disable @typescript-eslint/no-require-imports */
 	plugins: [require("tailwindcss-animate")],
 } satisfies Config;
